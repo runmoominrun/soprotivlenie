@@ -15,6 +15,7 @@ body {
   justify-content: center;
   align-items: center;
   padding: 10px;
+  -webkit-font-smoothing: antialiased;
 }
 .container {
   width: 1400px;
@@ -75,10 +76,11 @@ h1 {
   border-radius: 10px;
   cursor: pointer;
   font-size: 0.9em;
-  font-weight: 600;
+  font-weight: 500;
   color: #fff;
   transition: all 0.3s;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  text-shadow: none;
+  letter-spacing: 0.2px;
 }
 .mat-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.4); }
 .mat-btn.selected { border-color: #fff; box-shadow: 0 0 15px rgba(255,255,255,0.4); transform: scale(1.05); }
@@ -100,6 +102,9 @@ h1 {
   font-weight: normal;
   text-shadow: none;
   border: 1px solid rgba(255,255,255,0.2);
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .mat-btn .tooltip::after {
   content: '';
@@ -212,6 +217,7 @@ input[type="range"]::-webkit-slider-thumb {
   text-shadow: 0 0 10px rgba(0,255,136,0.5);
 }
 .unit { color: #aaa; font-size: 0.8em; font-style: normal; }
+.unit .frac { font-size: 1em; margin: 0 2px; }
 
 .var-tooltip {
   position: relative;
@@ -338,7 +344,11 @@ input[type="range"]::-webkit-slider-thumb {
   color: #00d2ff;
   white-space: nowrap;
   font-family: 'Cambria Math', 'Times New Roman', serif;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
+.info-card .ic-rho .frac { font-size: 0.85em; margin: 0 2px; }
 .info-card .ic-body {
   display: flex;
   gap: 20px;
@@ -529,16 +539,16 @@ input[type="range"]::-webkit-slider-thumb {
         <div class="slider-group">
           <label>
             <span>Длина <span class="var-name">l</span></span>
-            <span class="val" id="len-val">2 м</span>
+            <span class="val" id="len-val">1 м</span>
           </label>
-          <input type="range" id="len-slider" min="0.5" max="50" step="0.5" value="2">
+          <input type="range" id="len-slider" min="0.5" max="50" step="0.5" value="1">
         </div>
         <div class="slider-group">
           <label>
             <span>Площадь сечения <span class="var-name">S</span></span>
             <span class="val" id="sec-val">1 мм²</span>
           </label>
-          <input type="range" id="sec-slider" min="0" max="23" step="1" value="9">
+          <input type="range" id="sec-slider" min="0" max="23" step="1" value="5">
         </div>
       </div>
     </div>
@@ -640,7 +650,6 @@ const infoData = {
   },
 };
 
-// По умолчанию — серебро
 let selectedMaterial = materials[0];
 let currentTemp = 20;
 
@@ -652,14 +661,13 @@ materials.forEach((mat, idx) => {
   btn.className = 'mat-btn' + (idx === 0 ? ' selected' : '');
   btn.style.background = mat.color;
   btn.style.color = mat.textColor;
-  btn.innerHTML = `${mat.name}<span class="tooltip">ρ = ${mat.rho} Ом·мм²/м</span>`;
+  btn.innerHTML = `${mat.name}<span class="tooltip">ρ = ${mat.rho} ${unitRhoHTML()}</span>`;
   btn.onclick = () => {
     document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('selected'));
     btn.classList.add('selected');
     selectedMaterial = mat;
     updateAll();
     updateInfoCard();
-    // Принудительно пересоздаём цилиндр с новым цветом
     buildCylinder(currentVisLen, currentVisRad);
   };
   matRow.appendChild(btn);
@@ -670,8 +678,8 @@ const canvas = document.getElementById('cylinder-canvas');
 let rotX = 0.3, rotY = 0;
 let isDragging = false, lastX = 0, lastY = 0;
 
-let targetVisLen = 2.0, targetVisRad = 0.4;
-let currentVisLen = 2.0, currentVisRad = 0.4;
+let targetVisLen = 1.58, targetVisRad = 0.35;
+let currentVisLen = 1.58, currentVisRad = 0.35;
 
 function initThree() {
   const panel = document.getElementById('cylinder-panel');
@@ -697,6 +705,9 @@ function initThree() {
   cylinderGroup = new THREE.Group();
   scene.add(cylinderGroup);
 
+  updateCylinderTargets();
+  currentVisLen = targetVisLen;
+  currentVisRad = targetVisRad;
   buildCylinder(currentVisLen, currentVisRad);
   animate();
 
@@ -773,6 +784,11 @@ function frac(num, den, extraClass = '') {
   return `<span class="frac ${extraClass}"><span class="num">${num}</span><span class="den">${den}</span></span>`;
 }
 
+// Единицы измерения удельного сопротивления: Ом·мм² над чертой, м под чертой
+function unitRhoHTML() {
+  return `<span class="frac"><span class="num">Ом·мм²</span><span class="den">м</span></span>`;
+}
+
 function formatNum(n) {
   if (n === 0) return '0';
   let absN = Math.abs(n);
@@ -819,7 +835,7 @@ function updateFormula() {
         '<span class="var-tooltip"><em>S</em><span class="vtip">Площадь сечения проводника</span></span>'
       )} =
     </span>
-    <span class="num-fixed-rho" style="color:#fff">${rhoStr}</span> <span class="unit">Ом·мм²/м</span>
+    <span class="num-fixed-rho" style="color:#fff">${rhoStr}</span> <span class="unit">${unitRhoHTML()}</span>
     · ${frac(`<span class="num-fixed" style="color:#fff">${formatNum(l)}</span> <span class="unit">м</span>`, `<span class="num-fixed" style="color:#fff">${formatNum(S)}</span> <span class="unit">мм²</span>`)}
     = <span class="answer"><em>R</em> = ${Rstr} Ом</span>
   `;
@@ -982,7 +998,7 @@ function setupDropdown(inputId, ddId, which) {
   };
 }
 
-document.addEventListener('click', (e) => {
+document.addEventListener('click', () => {
   document.querySelectorAll('.dropdown').forEach(d => d.classList.remove('show'));
 });
 
@@ -997,7 +1013,7 @@ function updateInfoCard() {
     <div class="ic-head">
       <span class="ic-dot" style="background:${selectedMaterial.color}"></span>
       <span class="ic-name">${selectedMaterial.name}</span>
-      <span class="ic-rho">ρ = ${selectedMaterial.rho} Ом·мм²/м</span>
+      <span class="ic-rho">ρ = ${selectedMaterial.rho} ${unitRhoHTML()}</span>
     </div>
     <div class="ic-body">
       <div class="ic-col">
@@ -1012,14 +1028,12 @@ function updateInfoCard() {
   `;
 }
 
-// Только по клику на "i"
 infoHint.addEventListener('click', (e) => {
   e.stopPropagation();
   const isOpen = infoCard.classList.toggle('show');
   infoHint.classList.toggle('active', isOpen);
 });
 
-// Клик вне карточки закрывает её
 document.addEventListener('click', (e) => {
   if (!infoCard.contains(e.target) && !infoHint.contains(e.target)) {
     infoCard.classList.remove('show');
